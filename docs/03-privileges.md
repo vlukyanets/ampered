@@ -6,7 +6,7 @@ Power management needs two things that no single process should have at
 once:
 
 - **root:** writing to `/sys/class/backlight`, `/sys/firmware/acpi/platform_profile`,
-  `/sys/devices/system/cpu/*/cpufreq`, `/sys/class/rtc/*/wakealarm`.
+  `/sys/devices/system/cpu/*/cpufreq`, and the RTC alarm on `/dev/rtcN`.
 - **the user's session:** connecting to the Wayland socket in
   `$XDG_RUNTIME_DIR`, running `swaymsg`/`niri msg` (which need the
   compositor's IPC socket).

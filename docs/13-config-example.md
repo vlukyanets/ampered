@@ -85,7 +85,6 @@ awake_window = "45s"
 alarm_slack = "90s"
 battery_critical_percent = 10
 critical_action = "hibernate"
-rtc_backend = "wakealarm"
 rtc_device = "rtc0"
 # resume_hook = "systemctl start my-services.target"
 ```

@@ -29,7 +29,7 @@
       - `modes.rs` — the Applier
     - `sleep/`
       - `mod.rs`
-      - `rtc.rs` — `RtcAlarm`: Wakealarm, Rtcwake
+      - `rtc.rs` — `RtcAlarm`: `Rtc`, the `rtcwake -m no` logic over `/dev/rtcN` ioctls
       - `planner.rs` — server-cycle timers, hooks, `state.json`
     - `timers.rs` — `TimerId` → tokio task, emits `Event::Timer`
     - `agent.rs` — the daemon's end of the agent stream (`AgentLink`), and the stream types
@@ -57,8 +57,8 @@ What the tests use instead of the system:
   like `/sys/class/backlight` for device selection.
 - `PowerSource` — `FakePowerSource` (public: it also backs `--fake-power`),
   and `SysfsPowerSource::with_root` on a tempdir.
-- `RtcAlarm` — `Wakealarm` over the private `AlarmFile`, faked by
-  `FakeAlarmFile`.
+- `RtcAlarm` — `Rtc` over the private `RtcDevice` (the three RTC ioctls),
+  faked by `FakeRtc`, an RTC whose clock can be set apart from the system's.
 - `ModeSink` — no fake: `SysfsModeSink::with_root` on a tempdir.
 
 logind and Wayland have no trait (D-Bus and the Wayland client are not
@@ -77,7 +77,7 @@ commands to their executors.
 | `clap` (derive) | CLI | |
 | `tracing`, `tracing-subscriber` (env-filter) | logging | `log` — no spans |
 | `thiserror`, `anyhow` | errors | |
-| `nix` (user, signal, fs, socket, net) | socket group lookup and chown, netlink udev, signals | raw `libc` — less type safety |
+| `nix` (user, signal, fs, socket, net, ioctl) | socket group lookup and chown, netlink udev, signals, RTC alarm ioctls | raw `libc` — less type safety; exec of `rtcwake` — an extra runtime dependency (ADR-21) |
 | `tempfile` (dev) | sysfs fake tests | |
 
 `udev` (libudev) was rejected in favour of raw netlink — see ADR-12, and
