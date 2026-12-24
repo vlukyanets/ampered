@@ -114,47 +114,66 @@ within `alarm_slack`, the wake-up is classified as `Scheduled`; otherwise
 as `User`. With no alarm armed, every wake is `User`.
 
 Extra hints (logged only, never used as the criterion — they're
-platform-dependent): an empty `wakealarm` (the kernel clears a fired
-alarm), `/sys/power/pm_wakeup_irq`, `/proc/acpi/wakeup`.
+platform-dependent): a disabled alarm in `RTC_WKALM_RD` (the kernel
+disables a fired alarm), `/sys/power/pm_wakeup_irq`, `/proc/acpi/wakeup`.
 
-A clock jump (NTP after resume) larger than `alarm_slack`: if `wakealarm`
-is empty we call it `Scheduled`, otherwise `User`. An extremely rare case;
+A clock jump (NTP after resume) larger than `alarm_slack`: if the alarm
+is disabled we call it `Scheduled`, otherwise `User`. An extremely rare case;
 documented and not special-cased further.
 
 An interrupted cycle shows up as `server.phase = "interrupted"`; to
 resume it, use `amperedctl long-sleep`.
 
-## RTC backend
+## RTC alarm
 
-### `wakealarm` (default)
+The daemon arms the alarm itself, over the RTC's character device, with
+the same ioctls and the same arithmetic as util-linux `rtcwake -m no`
+(ADR-21). There is no backend to choose and no `rtcwake` to install.
 
 ```
-echo 0        > /sys/class/rtc/rtc0/wakealarm   # clear the old one first — mandatory
-echo <epoch>  > /sys/class/rtc/rtc0/wakealarm
+open /dev/rtc0                                  # opened per operation, see below
+ioctl RTC_RD_TIME   → the RTC's own reading     # broken-down time, in the RTC's scale
+ioctl RTC_WKALM_SET ← reading + (at − now), enabled = 1
 logind.Suspend()
 ```
 
-- Accepts a **UTC epoch** regardless of the RTC's clock mode
-  (`hwclock --localtime`); the kernel converts it itself. Don't repeat
-  `rtcwake`'s mistake of subtracting the offset under `--localtime`.
-- Writing over an existing alarm doesn't work — clear it with `0` first.
-- An alarm in the past, or less than ~2s away → `EINVAL`. The minimum
-  horizon is `now + 60s`; `check_interval` is validated as `≥ 2m`.
-- No `wakealarm` file → the RTC has no alarm → long sleep is disabled,
-  `error!` at startup and `degraded: ["rtc"]`.
-- **Known limitation:** `echo 0` clears someone else's alarm (cron, a
-  user's `rtcwake`). We don't attempt to merge.
-
-### `rtcwake` (exec)
-
-```
-rtcwake -m no -d rtc0 -t <epoch>      # only sets the alarm
-logind.Suspend()
-```
-
-Only writes the alarm; we do **not** use `-m mem` — it sleeps the machine
-bypassing logind (hooks wouldn't fire). Both backends are functionally
-equivalent, differing only in how the alarm gets written. Requires `util-linux`.
+- **The alarm is relative to the RTC's own clock.** The RTC is read, the
+  distance `at − now` (system clock) is added to that reading, and the
+  sum goes back as the alarm. Whatever scale the RTC keeps — UTC, local
+  time for a Windows dual-boot (`hwclock --localtime`), or a clock that
+  has drifted — the alarm fires `at − now` later, as `rtcwake` does with
+  its `sys_time − rtc_time` correction. No `/etc/adjtime` is read: the
+  difference between the two clocks already carries the zone offset.
+  A DST change during the sleep does not move the alarm; the RTC does not
+  step for DST on its own.
+- The RTC counts whole seconds; the distance is truncated, so the alarm
+  can fire up to a second early. `alarm_slack` absorbs it.
+- `RTC_WKALM_SET` replaces an armed alarm in one call; nothing has to be
+  cleared first.
+- An alarm in the past, or too close to now, is refused by the kernel
+  (`ETIME`/`EINVAL`). The minimum horizon is `now + 60s`, checked before
+  the device is opened; `check_interval` is validated as `≥ 2m`.
+- `clear` mirrors `rtcwake -m disable`: `RTC_WKALM_RD`, and if the alarm is
+  enabled, `RTC_WKALM_SET` with `enabled = 0`.
+- `pending` (`next_wake` in status, when the daemon has not armed one
+  itself) reads `RTC_WKALM_RD` and maps the alarm back to the system clock
+  with the same difference.
+- **`/dev/rtcN` is exclusive:** the kernel lets one process hold it open
+  (`EBUSY` for the next). The daemon opens it for each operation and
+  closes it at once, so `hwclock` and `rtcwake` keep working. If someone
+  else holds it at that moment, arming fails like any other error: the
+  engine hears `WakeScheduled(false)`, does not sleep, and tries again
+  after `awake_window` (the `sleep_failures` rule above).
+- **Discovery** at startup and on reload, with nothing opened: the RTC can
+  wake the machine only when the kernel exposes
+  `/sys/class/rtc/<dev>/wakealarm` (it does so for an RTC with an alarm
+  that is a wakeup source) and `/dev/<dev>` exists. Without either, long
+  sleep is disabled, with `error!` at startup and `degraded: ["rtc"]`.
+  `device/power/wakeup` other than `enabled` is a `warn!`.
+- **Known limitation:** arming or clearing replaces someone else's alarm
+  (cron, a user's `rtcwake`). We don't attempt to merge.
+- Never `rtcwake -m mem` or anything else that suspends: sleep goes
+  through logind (ADR-4).
 
 ## Critical action
 
@@ -186,3 +205,5 @@ timeout, stdout/stderr go to the log. Typically:
 | Lid opened during `Checking` | Input → compositor `resumed` → `Activity` → treated as `User` in `Checking` → `Active` |
 | Daemon restarted during `LongSleep` | `state.json` holds `phase`; if started with no AC, resume from `Checking` |
 | `rtc_device` isn't `rtc0` (USB RTC, ARM) | Configure `rtc_device`; check `/sys/class/rtc/<dev>/device/power/wakeup == enabled` |
+| RTC kept in local time (Windows dual-boot) | Nothing to configure: the alarm is relative to the RTC's own reading |
+| `/dev/rtcN` held open by another process when arming | `EBUSY`, `WakeScheduled(false)`, retried after `awake_window` |

@@ -304,7 +304,7 @@ pub struct Server {
     pub alarm_slack: Duration,
     pub battery_critical_percent: u8,
     pub critical_action: CriticalAction,
-    pub rtc_backend: RtcBackend,
+    /// A bare device name: `/dev/<rtc_device>` is the RTC to arm.
     pub rtc_device: String,
     pub resume_hook: Option<String>,
 }
@@ -320,7 +320,6 @@ impl Default for Server {
             alarm_slack: Duration::from_secs(90),
             battery_critical_percent: 10,
             critical_action: CriticalAction::Hibernate,
-            rtc_backend: RtcBackend::Wakealarm,
             rtc_device: "rtc0".into(),
             resume_hook: None,
         }
@@ -341,14 +340,6 @@ pub enum CriticalAction {
     #[default]
     Hibernate,
     Poweroff,
-}
-
-#[derive(Debug, Clone, Copy, Default, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "lowercase")]
-pub enum RtcBackend {
-    #[default]
-    Wakealarm,
-    Rtcwake,
 }
 
 // --------------------------------------------------------------- validation
@@ -446,6 +437,12 @@ impl Config {
         // within the slack of the alarm and reads as the alarm.
         if self.server.alarm_slack >= self.server.check_interval {
             return invalid("[server] alarm_slack must be shorter than check_interval");
+        }
+        // Joined onto `/dev` and `/sys/class/rtc`: a path here would point
+        // the root daemon's ioctls at whatever it names.
+        let device = &self.server.rtc_device;
+        if device.is_empty() || device.contains('/') || device == "." || device == ".." {
+            return invalid("[server] rtc_device must be a device name such as \"rtc0\"");
         }
 
         Ok(())
@@ -619,6 +616,22 @@ mod tests {
         let text = EXAMPLE.replace("alarm_slack = \"90s\"", "alarm_slack = \"20m\"");
         let err = Config::parse(&text).unwrap().validate().unwrap_err();
         assert!(err.to_string().contains("alarm_slack"), "{err}");
+    }
+
+    #[test]
+    fn rtc_device_is_a_bare_name() {
+        for bad in ["", "/dev/rtc0", "../sda", ".."] {
+            let text = EXAMPLE.replace("rtc_device = \"rtc0\"", &format!("rtc_device = \"{bad}\""));
+            let err = Config::parse(&text).unwrap().validate().unwrap_err();
+            assert!(err.to_string().contains("rtc_device"), "{bad}: {err}");
+        }
+    }
+
+    /// ADR-21: there is one way to arm the alarm, so the key is gone.
+    #[test]
+    fn rtc_backend_is_an_unknown_key() {
+        let err = Config::parse("[server]\nrtc_backend = \"rtcwake\"\n").unwrap_err();
+        assert!(err.to_string().contains("rtc_backend"), "{err}");
     }
 
     #[test]

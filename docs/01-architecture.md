@@ -24,7 +24,7 @@ the component table below for exactly what each side does.
 | `power::supply` | AC and charge from `/sys/class/power_supply` | sysfs, udev | `Event::AcChanged`, `Event::Battery` |
 | `power::modes` | Applying a mode | `Command::ApplyMode` | sysfs |
 | `logind` | `Suspend`, `Hibernate`, `PrepareForSleep`, `ListInhibitors`, delay lock | D-Bus | `Event::Suspending`, `Event::Resumed`, `Event::SleepBlocked`, `Event::SleepFailed` |
-| `sleep::rtc` | RTC alarm (`wakealarm` / `rtcwake`) | `Command::ScheduleWake` | RTC |
+| `sleep::rtc` | RTC alarm, `rtcwake -m no` done in-process over `/dev/rtcN` | `Command::ScheduleWake` | RTC |
 | `sleep::planner` | Wake classification, `resume_hook` | `Command::ScheduleWake`, `PrepareForSleep(false)` | `Event::ResumedByUser` for a wake by the user, `sh -c` |
 | `ipc` | NDJSON server over a Unix socket; `amperedctl` — a separate binary | socket | `Event::Ipc(req)` |
 | `agent` | The daemon's end of the `ampered-agent` stream (`03-privileges.md`): where `idle` and `display` are reached from the daemon | `Command::ReplaceIdleStages`, `Command::Screen` | `Event::Idle`, `Event::Activity`, `Event::IdleBackendChanged` |
@@ -68,6 +68,6 @@ the component table below for exactly what each side does.
 | No D-Bus / logind | sleep disabled, `degraded: ["logind"]` in status |
 | IPC socket cannot be created | no `amperedctl`, `degraded: ["ipc"]`; idle, power and sleep keep working |
 | Another ampered answers on the socket | exit with an error (ADR-18) |
-| No `wakealarm` | long sleep disabled with `error!` at startup |
+| RTC cannot wake the machine (no `wakealarm` attribute or no `/dev/rtcN`) | long sleep disabled with `error!` at startup |
 | sysfs write error | `warn!`, the FSM transition happens anyway |
 | Panic in an actor | the process crashes; systemd `Restart=on-failure` |

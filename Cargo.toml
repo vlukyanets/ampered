@@ -29,7 +29,7 @@ path = "src/bin/ampered-agent.rs"
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 humantime = "2"
-nix = { version = "0.29", features = ["user", "fs", "signal", "socket", "net"] }
+nix = { version = "0.29", features = ["user", "fs", "signal", "socket", "net", "ioctl"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"

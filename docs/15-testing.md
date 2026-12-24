@@ -45,8 +45,19 @@
 
 ## Sleep/RTC
 
-- `Wakealarm::set` writes `0`, then the epoch (verify the order against a fake file).
-- `set` with `at < now + 60s` → an error before any write.
+- `Rtc::set` arms `RTC reading + (at − now)`, enabled, against a fake RTC
+  kept in UTC and one kept in local time: the same distance either way.
+- `set` with `at < now + 60s` → an error before the device is touched.
+- `clear` disables an armed alarm and leaves a disabled one alone;
+  `pending` maps the alarm back to the system clock.
+- Calendar arithmetic round-trips (leap years, end of month, 2038+);
+  an RTC reading out of range is an error, not a wrong alarm.
+- The ioctl request codes match `<linux/rtc.h>` (`RTC_RD_TIME`,
+  `RTC_WKALM_SET`, `RTC_WKALM_RD`), so the struct layout is checked too.
+- Live, ignored by default: `live_rtc` reads the real `/dev/rtc0` (time
+  and alarm) without arming anything. Build as yourself, run as root:
+  `cargo test --lib --no-run`, then `sudo <the Executable it prints>
+  --ignored live_rtc --nocapture`.
 - `classify_wake`: within `±slack` → Scheduled, beyond it → User.
 
 ## Manual verification on a live machine

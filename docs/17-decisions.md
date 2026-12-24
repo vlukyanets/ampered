@@ -25,11 +25,12 @@ Consequences: GNOME isn't supported (roadmap: a `mutter` backend).
 Reason: hooks, inhibitors, `PrepareForSleep`.
 Consequences: a dependency on D-Bus; without it, degraded with no sleep support.
 
-## ADR-5 — RTC via `wakealarm`, `rtcwake` only with `-m no`
+## ADR-5 — RTC via `wakealarm`, `rtcwake` only with `-m no` — superseded by ADR-21
 **2026-09.** sysfs is the default; `rtcwake` is a fallback, used only to
 write the alarm. Reason: `-m mem` bypasses logind (ADR-4); `wakealarm`
 accepts UTC regardless of the clock mode.
 Consequences: `echo 0` clears someone else's alarm — a known limitation.
+**Superseded by ADR-21.**
 
 ## ADR-6 — Root unit with an explicit Wayland socket path (v0.1) — superseded by ADR-20
 **2026-09.** No split mode, no polkit. Reason: minimal amount of code for
@@ -175,3 +176,23 @@ was never a real mode. Consequences: a laptop needs both units; the daemon
 drops `CAP_SETUID/SETGID`; `idle` and `display` are linked only into the
 agent; a machine with no session (a headless server) runs the daemon
 alone, exactly as an agent-less daemon did before. Supersedes ADR-6.
+
+## ADR-21 — The RTC alarm is `rtcwake -m no`, done in-process
+**2026-12.** One way to arm the alarm: the daemon opens `/dev/rtcN` and
+does what util-linux `rtcwake -m no` does — `RTC_RD_TIME`, then
+`RTC_WKALM_SET` at that reading plus `at − now`; `clear` is
+`rtcwake -m disable`. The `wakealarm` sysfs backend, the exec of
+`rtcwake` and `[server] rtc_backend` are gone; `rtc_backend` in a config
+is now an unknown key, which fails validation. Reason: the sysfs
+attribute takes an epoch in the RTC's own scale, so on an RTC kept in
+local time (a Windows dual-boot) it armed the alarm off by the zone
+offset — ADR-5's "accepts UTC regardless of the clock mode" was wrong,
+and `rtcwake`'s correction was the right behavior, not a mistake. The
+exec backend got that right only at the cost of a runtime dependency,
+and two backends doing one job were two paths to test. Counting from the
+RTC's own reading needs neither `/etc/adjtime` nor a time zone.
+Consequences: `nix` gains the `ioctl` feature and `rtc.rs` its only
+`unsafe` (the ioctl calls); the device is opened per operation because
+the kernel allows one opener (`EBUSY` fails the arm like any other
+error); the unit no longer needs `/sys/class/rtc` writable. Supersedes
+ADR-5.

@@ -83,8 +83,7 @@ disabled. `sysfs` paths must be absolute; values are strings or integers.
 | `alarm_slack` | `"90s"` | Tolerance for `classify_wake`; validated as shorter than `check_interval` |
 | `battery_critical_percent` | `10` | |
 | `critical_action` | `"hibernate"` | `hibernate` / `poweroff` |
-| `rtc_backend` | `"wakealarm"` | `wakealarm` / `rtcwake` |
-| `rtc_device` | `"rtc0"` | |
+| `rtc_device` | `"rtc0"` | The RTC to arm: `/dev/<rtc_device>`, `/sys/class/rtc/<rtc_device>`; a bare name, no `/` |
 | `resume_hook` | — | Command to run once power returns |
 
 ## Hot reload

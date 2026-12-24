@@ -50,4 +50,4 @@ Neither solves the "laptop-as-a-server without a UPS" scenario.
 - Linux ≥ 5.x, systemd-logind.
 - A compositor with `ext-idle-notify-v1`: Sway ≥ 1.8, Hyprland, river, niri, KWin ≥ 5.27.
 - For DPMS without commands: `wlr-output-power-management-unstable-v1`.
-- For long sleep: an RTC with `wakealarm` (`/sys/class/rtc/rtc0/wakealarm`).
+- For long sleep: an RTC that can wake the machine (`/sys/class/rtc/rtc0/wakealarm` exists) and its `/dev/rtc0`.

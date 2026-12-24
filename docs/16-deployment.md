@@ -44,7 +44,7 @@ StateDirectory=ampered
 
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=-/sys/class/backlight -/sys/firmware/acpi -/sys/devices/system/cpu -/sys/class/rtc -/sys/class/leds
+ReadWritePaths=-/sys/class/backlight -/sys/firmware/acpi -/sys/devices/system/cpu -/sys/class/leds
 PrivateTmp=yes
 NoNewPrivileges=yes
 RestrictAddressFamilies=AF_UNIX AF_NETLINK
@@ -97,7 +97,7 @@ path is `--socket` (default `/run/ampered/ampered.sock`).
 
 - [ ] `logind.conf`: `HandleLidSwitch*=ignore`, `IdleAction=ignore` — `amperedctl status` reports `lid-switch` / `idle-action` in `degraded` otherwise
 - [ ] PPD/TLP disabled
-- [ ] `cat /sys/class/rtc/rtc0/wakealarm` exists; `.../device/power/wakeup` = `enabled`
+- [ ] `/sys/class/rtc/rtc0/wakealarm` and `/dev/rtc0` exist; `/sys/class/rtc/rtc0/device/power/wakeup` = `enabled`
 - [ ] Hibernate configured, if `critical_action = "hibernate"` (`systemctl hibernate` works manually)
 - [ ] `server.enabled = true`, `server` modes set in `[auto_mode]`
 - [ ] `resume_hook` brings back up what the sleep hooks stopped
